@@ -165,44 +165,52 @@ class _ProfileCalculatorScreenState
                       ),
                       const SizedBox(height: 12),
                       Container(
+                        width: double.infinity,
                         padding: const EdgeInsets.all(14),
                         decoration: BoxDecoration(
                           color: AppColors.secondaryBackground,
                           borderRadius: BorderRadius.circular(14),
                         ),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
+                            const Text(
+                              'Recommended Intake',
+                              style: TextStyle(
+                                color: AppColors.secondaryText,
+                                fontSize: 12,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              '${result.recommendedCalories} kcal / day',
+                              style: const TextStyle(
+                                color: AppColors.primaryAccent,
+                                fontSize: 22,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 6,
                               children: [
-                                const Text(
-                                  'Recommended Intake',
-                                  style: TextStyle(
-                                    color: AppColors.secondaryText,
-                                    fontSize: 12,
-                                  ),
+                                _MacroBadge(
+                                  label: 'Protein',
+                                  value: '${result.macros.proteinGrams}g',
+                                  color: AppColors.proteinColor,
                                 ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  '${result.recommendedCalories} kcal / day',
-                                  style: const TextStyle(
-                                    color: AppColors.primaryAccent,
-                                    fontSize: 20,
-                                    fontWeight: FontWeight.w700,
-                                  ),
+                                _MacroBadge(
+                                  label: 'Carbs',
+                                  value: '${result.macros.carbsGrams}g',
+                                  color: AppColors.carbsColor,
+                                ),
+                                _MacroBadge(
+                                  label: 'Fat',
+                                  value: '${result.macros.fatGrams}g',
+                                  color: AppColors.fatColor,
                                 ),
                               ],
-                            ),
-                            Text(
-                              'P: ${result.macros.proteinGrams}g  •  '
-                              'C: ${result.macros.carbsGrams}g  •  '
-                              'F: ${result.macros.fatGrams}g',
-                              style: const TextStyle(
-                                color: AppColors.primaryText,
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w600,
-                              ),
                             ),
                           ],
                         ),
@@ -400,6 +408,8 @@ class _MetricTile extends StatelessWidget {
     required this.sublabel,
   });
 
+  
+
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -433,6 +443,52 @@ class _MetricTile extends StatelessWidget {
             style: const TextStyle(
               color: AppColors.secondaryText,
               fontSize: 11,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MacroBadge extends StatelessWidget {
+  final String label;
+  final String value;
+  final Color color;
+
+  const _MacroBadge({
+    required this.label,
+    required this.value,
+    required this.color,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: AppColors.cardBackground,
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: AppColors.cardBorder),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 8,
+            height: 8,
+            decoration: BoxDecoration(
+              color: color,
+              shape: BoxShape.circle,
+            ),
+          ),
+          const SizedBox(width: 6),
+          Text(
+            '$label $value',
+            style: const TextStyle(
+              color: AppColors.primaryText,
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
             ),
           ),
         ],

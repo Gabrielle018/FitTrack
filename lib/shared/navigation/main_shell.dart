@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../core/constants/app_colors.dart';
 import '../../features/dashboard/presentation/dashboard_screen.dart';
 import '../../features/placeholders/placeholder_tab_screen.dart';
+import '../../features/profile/presentation/profile_calculator_screen.dart';
 
 class MainShell extends StatefulWidget {
   const MainShell({super.key});
@@ -48,13 +49,7 @@ class _MainShellState extends State<MainShell> {
             'Weight rolling averages, body circumference measurements, BMI history, and progress reports will be built here.',
         icon: Icons.show_chart_rounded,
       ),
-      const PlaceholderTabScreen(
-        title: 'Profile',
-        moduleLabel: 'PHASE 4 & 5 • MODULES 2 & 3',
-        description:
-            'Supabase account settings, personal metrics, and verified BMR/TDEE/Macro calculation engine will be built here.',
-        icon: Icons.person_rounded,
-      ),
+      const ProfileCalculatorScreen(),
     ];
 
     return Scaffold(

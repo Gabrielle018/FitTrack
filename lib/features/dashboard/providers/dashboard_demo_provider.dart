@@ -1,8 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../profile/providers/user_metrics_provider.dart';
 
 class DailyActivityDay {
   final String dayLabel;
-  final double completionRatio; // 0.0 to 1.0
+  final double completionRatio;
   final bool completedWorkout;
 
   const DailyActivityDay({
@@ -54,21 +55,28 @@ class DashboardDemoState {
   int get remainingCalories => (calorieTarget - caloriesConsumed).clamp(0, 99999);
 
   DashboardDemoState copyWith({
+    String? userName,
+    double? currentWeightKg,
+    int? calorieTarget,
+    int? proteinTargetG,
+    int? carbsTargetG,
+    int? fatTargetG,
     int? waterConsumedMl,
+    int? waterTargetMl,
   }) {
     return DashboardDemoState(
-      userName: userName,
-      currentWeightKg: currentWeightKg,
-      calorieTarget: calorieTarget,
+      userName: userName ?? this.userName,
+      currentWeightKg: currentWeightKg ?? this.currentWeightKg,
+      calorieTarget: calorieTarget ?? this.calorieTarget,
       caloriesConsumed: caloriesConsumed,
       proteinConsumedG: proteinConsumedG,
-      proteinTargetG: proteinTargetG,
+      proteinTargetG: proteinTargetG ?? this.proteinTargetG,
       carbsConsumedG: carbsConsumedG,
-      carbsTargetG: carbsTargetG,
+      carbsTargetG: carbsTargetG ?? this.carbsTargetG,
       fatConsumedG: fatConsumedG,
-      fatTargetG: fatTargetG,
+      fatTargetG: fatTargetG ?? this.fatTargetG,
       waterConsumedMl: waterConsumedMl ?? this.waterConsumedMl,
-      waterTargetMl: waterTargetMl,
+      waterTargetMl: waterTargetMl ?? this.waterTargetMl,
       todayWorkoutTitle: todayWorkoutTitle,
       todayWorkoutFocus: todayWorkoutFocus,
       completedExercises: completedExercises,
@@ -81,24 +89,26 @@ class DashboardDemoState {
 class DashboardDemoNotifier extends Notifier<DashboardDemoState> {
   @override
   DashboardDemoState build() {
-    return const DashboardDemoState(
-      userName: 'Gabrielle',
-      currentWeightKg: 76.5,
-      calorieTarget: 2350,
+    final metrics = ref.watch(userMetricsProvider);
+
+    return DashboardDemoState(
+      userName: metrics.displayName,
+      currentWeightKg: metrics.input.weightKg,
+      calorieTarget: metrics.result.recommendedCalories,
       caloriesConsumed: 1680,
       proteinConsumedG: 132,
-      proteinTargetG: 165,
+      proteinTargetG: metrics.result.macros.proteinGrams,
       carbsConsumedG: 185,
-      carbsTargetG: 250,
+      carbsTargetG: metrics.result.macros.carbsGrams,
       fatConsumedG: 46,
-      fatTargetG: 65,
+      fatTargetG: metrics.result.macros.fatGrams,
       waterConsumedMl: 1750,
-      waterTargetMl: 3000,
+      waterTargetMl: metrics.result.recommendedWaterMl,
       todayWorkoutTitle: 'Upper Body Strength',
       todayWorkoutFocus: 'Chest, Back & Shoulders • ~55 min',
       completedExercises: 3,
       totalExercises: 6,
-      weeklyActivity: [
+      weeklyActivity: const [
         DailyActivityDay(dayLabel: 'M', completionRatio: 0.90, completedWorkout: true),
         DailyActivityDay(dayLabel: 'T', completionRatio: 0.75, completedWorkout: true),
         DailyActivityDay(dayLabel: 'W', completionRatio: 0.35, completedWorkout: false),

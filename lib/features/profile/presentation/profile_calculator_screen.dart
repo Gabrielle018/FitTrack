@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../shared/widgets/ft_card.dart';
+import '../../authentication/providers/auth_provider.dart';
 import '../../calculator/domain/fitness_enums.dart';
 import '../providers/user_metrics_provider.dart';
 
@@ -24,6 +25,7 @@ class _ProfileCalculatorScreenState
   late ActivityLevel _selectedActivity;
   late FitnessGoal _selectedGoal;
   String? _errorMessage;
+  bool _hydratedFromState = false;
 
   @override
   void initState() {
@@ -41,6 +43,20 @@ class _ProfileCalculatorScreenState
     _selectedGoal = initial.input.goal;
   }
 
+  void _syncControllersFromState(UserProfileMetricsState state) {
+    if (_hydratedFromState || state.lastSyncedLabel == null) return;
+    _hydratedFromState = true;
+    _nameController.text = state.displayName;
+    _ageController.text = state.input.ageYears.toString();
+    _heightController.text = state.input.heightCm.toStringAsFixed(1);
+    _weightController.text = state.input.weightKg.toStringAsFixed(1);
+    setState(() {
+      _selectedSex = state.input.sex;
+      _selectedActivity = state.input.activityLevel;
+      _selectedGoal = state.input.goal;
+    });
+  }
+
   @override
   void dispose() {
     _nameController.dispose();
@@ -50,14 +66,15 @@ class _ProfileCalculatorScreenState
     super.dispose();
   }
 
-  void _recalculate() {
+  Future<void> _recalculateAndSave() async {
     final age = int.tryParse(_ageController.text.trim());
     final height = double.tryParse(_heightController.text.trim());
     final weight = double.tryParse(_weightController.text.trim());
 
     if (age == null || height == null || weight == null) {
       setState(() {
-        _errorMessage = 'Please enter valid numbers for age, height, and weight.';
+        _errorMessage =
+            'Please enter valid numbers for age, height, and weight.';
       });
       return;
     }
@@ -72,14 +89,38 @@ class _ProfileCalculatorScreenState
           goal: _selectedGoal,
         );
 
-    setState(() {
-      _errorMessage = validationError;
-    });
+    if (validationError != null) {
+      setState(() => _errorMessage = validationError);
+      return;
+    }
 
-    if (validationError == null && mounted) {
+    setState(() => _errorMessage = null);
+    final syncError =
+        await ref.read(userMetricsProvider.notifier).saveCurrentToCloud();
+
+    if (!mounted) return;
+
+    if (syncError != null) {
+      setState(() => _errorMessage = syncError);
+      return;
+    }
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Targets recalculated and saved to Supabase!'),
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
+
+  Future<void> _signOut() async {
+    try {
+      await ref.read(authServiceProvider).signOut();
+    } catch (e) {
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Profile & calorie/macro targets updated!'),
+        SnackBar(
+          content: Text(e.toString().replaceFirst('Exception: ', '')),
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -89,11 +130,19 @@ class _ProfileCalculatorScreenState
   @override
   Widget build(BuildContext context) {
     final metricsState = ref.watch(userMetricsProvider);
+    _syncControllersFromState(metricsState);
     final result = metricsState.result;
 
     return Scaffold(
       appBar: AppBar(
         title: const Text('Profile & Calculation Engine'),
+        actions: [
+          IconButton(
+            tooltip: 'Sign Out',
+            onPressed: _signOut,
+            icon: const Icon(Icons.logout_rounded),
+          ),
+        ],
       ),
       body: SafeArea(
         child: Center(
@@ -102,7 +151,19 @@ class _ProfileCalculatorScreenState
             child: ListView(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
               children: [
-                // Calculated Results Summary Card
+                if (metricsState.lastSyncedLabel != null) ...[
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: Text(
+                      metricsState.lastSyncedLabel!,
+                      style: const TextStyle(
+                        color: AppColors.primaryAccent,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
                 FtCard(
                   borderColor: AppColors.primaryAccent.withValues(alpha: 0.45),
                   child: Column(
@@ -121,7 +182,8 @@ class _ProfileCalculatorScreenState
                               vertical: 3,
                             ),
                             decoration: BoxDecoration(
-                              color: AppColors.primaryAccent.withValues(alpha: 0.14),
+                              color: AppColors.primaryAccent
+                                  .withValues(alpha: 0.14),
                               borderRadius: BorderRadius.circular(999),
                             ),
                             child: const Text(
@@ -238,8 +300,6 @@ class _ProfileCalculatorScreenState
                   ),
                 ),
                 const SizedBox(height: 16),
-
-                // Input Form Card
                 FtCard(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -282,7 +342,8 @@ class _ProfileCalculatorScreenState
                           Expanded(
                             child: TextField(
                               controller: _heightController,
-                              keyboardType: const TextInputType.numberWithOptions(
+                              keyboardType:
+                                  const TextInputType.numberWithOptions(
                                 decimal: true,
                               ),
                               decoration: _inputDecoration('Height (cm)'),
@@ -292,7 +353,8 @@ class _ProfileCalculatorScreenState
                           Expanded(
                             child: TextField(
                               controller: _weightController,
-                              keyboardType: const TextInputType.numberWithOptions(
+                              keyboardType:
+                                  const TextInputType.numberWithOptions(
                                 decimal: true,
                               ),
                               decoration: _inputDecoration('Weight (kg)'),
@@ -309,7 +371,8 @@ class _ProfileCalculatorScreenState
                             .map(
                               (level) => DropdownMenuItem(
                                 value: level,
-                                child: Text('${level.label} (×${level.multiplier})'),
+                                child: Text(
+                                    '${level.label} (×${level.multiplier})'),
                               ),
                             )
                             .toList(),
@@ -353,7 +416,8 @@ class _ProfileCalculatorScreenState
                       SizedBox(
                         width: double.infinity,
                         child: FilledButton.icon(
-                          onPressed: _recalculate,
+                          onPressed:
+                              metricsState.isSyncing ? null : _recalculateAndSave,
                           style: FilledButton.styleFrom(
                             backgroundColor: AppColors.primaryAccent,
                             foregroundColor: AppColors.onPrimaryAccent,
@@ -362,10 +426,12 @@ class _ProfileCalculatorScreenState
                               borderRadius: BorderRadius.circular(14),
                             ),
                           ),
-                          icon: const Icon(Icons.calculate_rounded),
-                          label: const Text(
-                            'Recalculate & Apply Targets',
-                            style: TextStyle(fontWeight: FontWeight.w700),
+                          icon: const Icon(Icons.cloud_upload_rounded),
+                          label: Text(
+                            metricsState.isSyncing
+                                ? 'Saving to Cloud...'
+                                : 'Recalculate & Save Targets',
+                            style: const TextStyle(fontWeight: FontWeight.w700),
                           ),
                         ),
                       ),
@@ -407,8 +473,6 @@ class _MetricTile extends StatelessWidget {
     required this.value,
     required this.sublabel,
   });
-
-  
 
   @override
   Widget build(BuildContext context) {

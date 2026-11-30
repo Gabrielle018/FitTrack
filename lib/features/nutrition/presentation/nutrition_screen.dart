@@ -6,6 +6,8 @@ import '../data/open_food_facts_service.dart';
 import '../domain/nutrition_models.dart';
 import '../providers/nutrition_provider.dart';
 import 'barcode_scanner_sheet.dart';
+import '../data/meal_photo_scanner_service.dart';
+import 'plate_photo_scanner_sheet.dart';
 
 class NutritionScreen extends ConsumerStatefulWidget {
   const NutritionScreen({super.key});
@@ -171,6 +173,38 @@ class _NutritionScreenState extends ConsumerState<NutritionScreen> {
       SnackBar(
         content: Text(
           'Loaded "${product.productName}" (${product.servingLabel}). Review & tap Log Food Entry.',
+        ),
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
+
+  Future<void> _openPlatePhotoScanner() async {
+    final estimate = await showModalBottomSheet<ScannedMealEstimate>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: AppColors.secondaryBackground,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (_) => const PlatePhotoScannerSheet(),
+    );
+
+    if (!mounted || estimate == null) return;
+
+    setState(() {
+      _errorText = null;
+      _foodNameController.text = estimate.foodName;
+      _caloriesController.text = estimate.calories.toStringAsFixed(0);
+      _proteinController.text = estimate.proteinG.toStringAsFixed(1);
+      _carbsController.text = estimate.carbsG.toStringAsFixed(1);
+      _fatController.text = estimate.fatG.toStringAsFixed(1);
+    });
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          'Filled "${estimate.foodName}" estimate. Adjust if needed & tap Log Food Entry.',
         ),
         behavior: SnackBarBehavior.floating,
       ),
@@ -527,6 +561,15 @@ class _NutritionScreenState extends ConsumerState<NutritionScreen> {
                               size: 18,
                             ),
                             label: const Text('Scan Barcode'),
+                            style: TextButton.styleFrom(
+                              foregroundColor: AppColors.primaryAccent,
+                              visualDensity: VisualDensity.compact,
+                            ),
+                          ),
+                          TextButton.icon(
+                            onPressed: _openPlatePhotoScanner,
+                            icon: const Icon(Icons.photo_camera_back_rounded, size: 18),
+                            label: const Text('Plate Scan'),
                             style: TextButton.styleFrom(
                               foregroundColor: AppColors.primaryAccent,
                               visualDensity: VisualDensity.compact,

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../core/constants/app_colors.dart';
 import '../../features/dashboard/presentation/dashboard_screen.dart';
+import '../../features/nutrition/presentation/nutrition_screen.dart';
 import '../../features/profile/presentation/profile_calculator_screen.dart';
 import '../../features/workout/presentation/workout_screen.dart';
 
@@ -27,13 +28,7 @@ class _MainShellState extends State<MainShell> {
         onNavigateToProgress: () => _selectTab(3),
       ),
       const WorkoutScreen(),
-      const _PlaceholderTabScreen(
-        title: 'Nutrition',
-        subtitle:
-            'Meal logging, macro targets, and food tracking will be built here.',
-        icon: Icons.restaurant_rounded,
-        phaseLabel: 'PHASE 6 • MODULE 5',
-      ),
+      const NutritionScreen(),
       const _PlaceholderTabScreen(
         title: 'Progress',
         subtitle:

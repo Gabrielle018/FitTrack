@@ -8,6 +8,7 @@ import '../providers/nutrition_provider.dart';
 import 'barcode_scanner_sheet.dart';
 import '../data/meal_photo_scanner_service.dart';
 import 'plate_photo_scanner_sheet.dart';
+import '../../../shared/widgets/ai_coach_sheet.dart';
 
 class NutritionScreen extends ConsumerStatefulWidget {
   const NutritionScreen({super.key});
@@ -231,6 +232,21 @@ class _NutritionScreenState extends ConsumerState<NutritionScreen> {
                 .read(nutritionProvider.notifier)
                 .loadForDate(nutrition.selectedDate),
             icon: const Icon(Icons.refresh_rounded),
+          ),
+          IconButton(
+            tooltip: 'AI Workout & Macro Coach',
+            onPressed: () {
+              showModalBottomSheet(
+                context: context,
+                isScrollControlled: true,
+                backgroundColor: AppColors.secondaryBackground,
+                shape: const RoundedRectangleBorder(
+                  borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+                ),
+                builder: (_) => const AiCoachSheet(),
+              );
+            },
+            icon: const Icon(Icons.auto_awesome_rounded),
           ),
         ],
       ),

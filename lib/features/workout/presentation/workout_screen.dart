@@ -103,6 +103,7 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen> {
                     const SizedBox(height: 12),
                     DropdownButtonFormField<String>(
                       initialValue: modalMuscle,
+                      isExpanded: true,
                       dropdownColor: AppColors.secondaryBackground,
                       decoration: _inputDecoration('Muscle Group'),
                       items: _muscleFilters
@@ -112,6 +113,8 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen> {
                               value: m,
                               child: Text(
                                 m[0].toUpperCase() + m.substring(1),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                               ),
                             ),
                           )
@@ -125,6 +128,7 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen> {
                     const SizedBox(height: 12),
                     DropdownButtonFormField<String>(
                       initialValue: modalEquipment,
+                      isExpanded: true,
                       dropdownColor: AppColors.secondaryBackground,
                       decoration: _inputDecoration('Equipment'),
                       items: _equipmentOptions
@@ -133,6 +137,8 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen> {
                               value: eq,
                               child: Text(
                                 eq[0].toUpperCase() + eq.substring(1),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                               ),
                             ),
                           )
@@ -305,7 +311,7 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen> {
                               decoration: _inputDecoration('Session Title'),
                             ),
                           ),
-                          const SizedBox(width: 10),
+                          const SizedBox(width: 8),
                           Expanded(
                             flex: 1,
                             child: TextField(
@@ -377,7 +383,7 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen> {
                                 () => _searchQuery = val.trim().toLowerCase(),
                               ),
                               decoration: _inputDecoration(
-                                'Search exercise or equipment...',
+                                'Search exercise...',
                               ).copyWith(
                                 prefixIcon: const Icon(
                                   Icons.search_rounded,
@@ -408,7 +414,7 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen> {
                                 color: AppColors.cardBorder,
                               ),
                               padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
+                                horizontal: 10,
                                 vertical: 15,
                               ),
                               shape: RoundedRectangleBorder(
@@ -457,9 +463,10 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen> {
                             children: [
                               DropdownButtonFormField<ExerciseItem>(
                                 initialValue: currentSelection,
+                                isExpanded: true,
                                 dropdownColor: AppColors.secondaryBackground,
                                 decoration: _inputDecoration(
-                                  'Exercise (${filtered.length} available)',
+                                  'Exercise (${filtered.length})',
                                 ),
                                 items: filtered
                                     .map(
@@ -467,6 +474,8 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen> {
                                         value: ex,
                                         child: Text(
                                           '${ex.name} (${ex.equipment})',
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
                                         ),
                                       ),
                                     )
@@ -488,7 +497,7 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen> {
                                           _inputDecoration('Weight (kg)'),
                                     ),
                                   ),
-                                  const SizedBox(width: 10),
+                                  const SizedBox(width: 8),
                                   Expanded(
                                     child: TextField(
                                       controller: _repsController,
@@ -496,7 +505,7 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen> {
                                       decoration: _inputDecoration('Reps'),
                                     ),
                                   ),
-                                  const SizedBox(width: 10),
+                                  const SizedBox(width: 8),
                                   FilledButton.icon(
                                     onPressed: () => _addSet(filtered),
                                     style: FilledButton.styleFrom(
@@ -504,7 +513,7 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen> {
                                           AppColors.secondaryBackground,
                                       foregroundColor: AppColors.primaryAccent,
                                       padding: const EdgeInsets.symmetric(
-                                        horizontal: 16,
+                                        horizontal: 12,
                                         vertical: 16,
                                       ),
                                       shape: RoundedRectangleBorder(
@@ -514,8 +523,8 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen> {
                                         ),
                                       ),
                                     ),
-                                    icon: const Icon(Icons.add_rounded),
-                                    label: const Text('Add Set'),
+                                    icon: const Icon(Icons.add_rounded, size: 18),
+                                    label: const Text('Add'),
                                   ),
                                 ],
                               ),

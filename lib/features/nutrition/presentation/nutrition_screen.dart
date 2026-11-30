@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../shared/widgets/ft_card.dart';
+import '../data/open_food_facts_service.dart';
 import '../domain/nutrition_models.dart';
 import '../providers/nutrition_provider.dart';
+import 'barcode_scanner_sheet.dart';
 
 class NutritionScreen extends ConsumerStatefulWidget {
   const NutritionScreen({super.key});
@@ -143,6 +145,38 @@ class _NutritionScreenState extends ConsumerState<NutritionScreen> {
     );
   }
 
+  Future<void> _openBarcodeScanner() async {
+    final product = await showModalBottomSheet<ScannedFoodProduct>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: AppColors.secondaryBackground,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (_) => const BarcodeScannerSheet(),
+    );
+
+    if (!mounted || product == null) return;
+
+    setState(() {
+      _errorText = null;
+      _foodNameController.text = product.productName;
+      _caloriesController.text = product.calories.toStringAsFixed(0);
+      _proteinController.text = product.proteinG.toStringAsFixed(1);
+      _carbsController.text = product.carbsG.toStringAsFixed(1);
+      _fatController.text = product.fatG.toStringAsFixed(1);
+    });
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          'Loaded "${product.productName}" (${product.servingLabel}). Review & tap Log Food Entry.',
+        ),
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final nutrition = ref.watch(nutritionProvider);
@@ -152,6 +186,11 @@ class _NutritionScreenState extends ConsumerState<NutritionScreen> {
       appBar: AppBar(
         title: const Text('Nutrition & Hydration'),
         actions: [
+          IconButton(
+            tooltip: 'Scan Food Barcode',
+            onPressed: _openBarcodeScanner,
+            icon: const Icon(Icons.qr_code_scanner_rounded),
+          ),
           IconButton(
             tooltip: 'Refresh Today',
             onPressed: () => ref
@@ -474,9 +513,26 @@ class _NutritionScreenState extends ConsumerState<NutritionScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        'Log Custom Meal',
-                        style: Theme.of(context).textTheme.titleMedium,
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            'Log Custom Meal',
+                            style: Theme.of(context).textTheme.titleMedium,
+                          ),
+                          TextButton.icon(
+                            onPressed: _openBarcodeScanner,
+                            icon: const Icon(
+                              Icons.qr_code_scanner_rounded,
+                              size: 18,
+                            ),
+                            label: const Text('Scan Barcode'),
+                            style: TextButton.styleFrom(
+                              foregroundColor: AppColors.primaryAccent,
+                              visualDensity: VisualDensity.compact,
+                            ),
+                          ),
+                        ],
                       ),
                       const SizedBox(height: 12),
                       SizedBox(

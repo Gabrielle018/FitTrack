@@ -7,6 +7,7 @@ import 'features/authentication/presentation/auth_screen.dart';
 import 'features/authentication/providers/auth_provider.dart';
 import 'shared/navigation/main_shell.dart';
 
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 

@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../authentication/providers/auth_provider.dart';
 import '../../profile/providers/user_metrics_provider.dart';
 
 class DailyActivityDay {
@@ -97,9 +98,14 @@ class DashboardDemoState {
 }
 
 class DashboardDemoNotifier extends Notifier<DashboardDemoState> {
+  static const _labels = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+
   @override
   DashboardDemoState build() {
+    ref.watch(authStateStreamProvider);
     final metrics = ref.watch(userMetricsProvider);
+
+    Future.microtask(refreshWeeklyActivity);
 
     return DashboardDemoState(
       userName: metrics.displayName,
@@ -118,44 +124,71 @@ class DashboardDemoNotifier extends Notifier<DashboardDemoState> {
       todayWorkoutFocus: 'Chest, Back & Shoulders • ~55 min',
       completedExercises: 3,
       totalExercises: 6,
-      weeklyActivity: const [
-        DailyActivityDay(
-          dayLabel: 'M',
-          completionRatio: 0.90,
-          completedWorkout: true,
-        ),
-        DailyActivityDay(
-          dayLabel: 'T',
-          completionRatio: 0.75,
-          completedWorkout: true,
-        ),
-        DailyActivityDay(
-          dayLabel: 'W',
-          completionRatio: 0.35,
-          completedWorkout: false,
-        ),
-        DailyActivityDay(
-          dayLabel: 'T',
-          completionRatio: 0.95,
-          completedWorkout: true,
-        ),
-        DailyActivityDay(
-          dayLabel: 'F',
-          completionRatio: 0.85,
-          completedWorkout: true,
-        ),
-        DailyActivityDay(
-          dayLabel: 'S',
-          completionRatio: 0.60,
-          completedWorkout: true,
-        ),
-        DailyActivityDay(
-          dayLabel: 'S',
-          completionRatio: 0.20,
-          completedWorkout: false,
-        ),
-      ],
+      weeklyActivity: _buildEmptyWeek(),
     );
+  }
+
+  List<DailyActivityDay> _buildEmptyWeek() {
+    return List.generate(
+      7,
+      (i) => DailyActivityDay(
+        dayLabel: _labels[i],
+        completionRatio: 0.14,
+        completedWorkout: false,
+      ),
+    );
+  }
+
+  Future<void> refreshWeeklyActivity() async {
+    final client = ref.read(supabaseClientProvider);
+    final userId = client.auth.currentUser?.id;
+    if (userId == null) return;
+
+    try {
+      final rows = await client
+          .from('workout_sessions')
+          .select()
+          .eq('user_id', userId);
+
+      final now = DateTime.now();
+      final today = DateTime(now.year, now.month, now.day);
+      final monday = today.subtract(Duration(days: today.weekday - 1));
+      final sunday = monday.add(const Duration(days: 6));
+
+      final countsByDayIndex = <int, int>{for (int i = 0; i < 7; i++) i: 0};
+
+      for (final r in (rows as List)) {
+        final rawDate = (r['session_date'] ??
+                r['workout_date'] ??
+                r['logged_date'] ??
+                r['created_at'] ??
+                '')
+            .toString();
+        final parsed = DateTime.tryParse(rawDate);
+        if (parsed == null) continue;
+
+        final d = DateTime(parsed.year, parsed.month, parsed.day);
+        if (d.isBefore(monday) || d.isAfter(sunday)) continue;
+
+        final dayIdx = d.weekday - 1; // 0 = Mon ... 6 = Sun
+        countsByDayIndex[dayIdx] = (countsByDayIndex[dayIdx] ?? 0) + 1;
+      }
+
+      final updatedDays = List.generate(7, (i) {
+        final count = countsByDayIndex[i] ?? 0;
+        final done = count > 0;
+        final ratio = done ? (0.65 + (count - 1) * 0.18).clamp(0.65, 1.0) : 0.14;
+        return DailyActivityDay(
+          dayLabel: _labels[i],
+          completionRatio: ratio,
+          completedWorkout: done,
+        );
+      });
+
+      state = state.copyWith(weeklyActivity: updatedDays);
+    } catch (_) {
+      // Keep current weeklyActivity state if query fails
+    }
   }
 
   void addWater(int deltaMl) {

@@ -564,30 +564,56 @@ class _NutritionScreenState extends ConsumerState<NutritionScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Text(
-                            'Log Custom Meal',
-                            style: Theme.of(context).textTheme.titleMedium,
+                          Expanded(
+                            child: Text(
+                              'Log Custom Meal',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: Theme.of(context).textTheme.titleMedium,
+                            ),
                           ),
+                          const SizedBox(width: 4),
                           TextButton.icon(
                             onPressed: _openBarcodeScanner,
                             icon: const Icon(
                               Icons.qr_code_scanner_rounded,
-                              size: 18,
+                              size: 16,
                             ),
-                            label: const Text('Scan Barcode'),
+                            label: const Text(
+                              'Barcode',
+                              style: TextStyle(fontSize: 12),
+                            ),
                             style: TextButton.styleFrom(
                               foregroundColor: AppColors.primaryAccent,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 6,
+                              ),
+                              minimumSize: Size.zero,
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                               visualDensity: VisualDensity.compact,
                             ),
                           ),
+                          const SizedBox(width: 2),
                           TextButton.icon(
                             onPressed: _openPlatePhotoScanner,
-                            icon: const Icon(Icons.photo_camera_back_rounded, size: 18),
-                            label: const Text('Plate Scan'),
+                            icon: const Icon(
+                              Icons.photo_camera_back_rounded,
+                              size: 16,
+                            ),
+                            label: const Text(
+                              'Plate',
+                              style: TextStyle(fontSize: 12),
+                            ),
                             style: TextButton.styleFrom(
                               foregroundColor: AppColors.primaryAccent,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 6,
+                              ),
+                              minimumSize: Size.zero,
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                               visualDensity: VisualDensity.compact,
                             ),
                           ),

@@ -1,9 +1,11 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../core/constants/app_colors.dart';
 import '../../features/dashboard/presentation/dashboard_screen.dart';
 import '../../features/nutrition/presentation/nutrition_screen.dart';
 import '../../features/profile/presentation/profile_calculator_screen.dart';
 import '../../features/workout/presentation/workout_screen.dart';
+import '../../features/progress/progress_screen.dart';
 
 class MainShell extends StatefulWidget {
   const MainShell({super.key});
@@ -12,11 +14,77 @@ class MainShell extends StatefulWidget {
   State<MainShell> createState() => _MainShellState();
 }
 
-class _MainShellState extends State<MainShell> {
+class _MainShellState extends State<MainShell>
+    with SingleTickerProviderStateMixin {
   int _currentIndex = 0;
+  int _transitionKey = 0;
+  bool _showLogoTransition = false;
+  Timer? _transitionTimer;
+
+  final ValueNotifier<int> _progressRefreshSignal = ValueNotifier<int>(0);
+  late final AnimationController _logoController;
+  late final Animation<double> _logoScale;
+
+  static const _tabIcons = <IconData>[
+    Icons.home_rounded,
+    Icons.fitness_center_rounded,
+    Icons.restaurant_rounded,
+    Icons.show_chart_rounded,
+    Icons.person_rounded,
+  ];
+
+  static const _tabLabels = <String>[
+    'Home',
+    'Workout',
+    'Nutrition',
+    'Progress',
+    'Profile',
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    _logoController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 280),
+    );
+    _logoScale = CurvedAnimation(
+      parent: _logoController,
+      curve: Curves.easeOutBack,
+    );
+  }
 
   void _selectTab(int index) {
-    setState(() => _currentIndex = index);
+    final isSameTab = index == _currentIndex;
+    _transitionTimer?.cancel();
+
+    setState(() {
+      _currentIndex = index;
+      _transitionKey++;
+      _showLogoTransition = true;
+    });
+
+    _logoController.forward(from: 0);
+
+    if (index == 3) {
+      _progressRefreshSignal.value++;
+    }
+
+    _transitionTimer = Timer(
+      Duration(milliseconds: isSameTab ? 180 : 260),
+      () {
+        if (!mounted) return;
+        setState(() => _showLogoTransition = false);
+      },
+    );
+  }
+
+  @override
+  void dispose() {
+    _transitionTimer?.cancel();
+    _logoController.dispose();
+    _progressRefreshSignal.dispose();
+    super.dispose();
   }
 
   @override
@@ -29,20 +97,40 @@ class _MainShellState extends State<MainShell> {
       ),
       const WorkoutScreen(),
       const NutritionScreen(),
-      const _PlaceholderTabScreen(
-        title: 'Progress',
-        subtitle:
-            'Weight trends, workout volume history, and milestone charts will be built here.',
-        icon: Icons.show_chart_rounded,
-        phaseLabel: 'PHASE 6 • MODULE 6',
-      ),
+      ProgressScreen(refreshSignal: _progressRefreshSignal),
       const ProfileCalculatorScreen(),
     ];
 
     return Scaffold(
-      body: IndexedStack(
-        index: _currentIndex,
-        children: screens,
+      body: Stack(
+        children: [
+          IndexedStack(
+            index: _currentIndex,
+            children: screens,
+          ),
+          Positioned.fill(
+            child: IgnorePointer(
+              child: AnimatedOpacity(
+                opacity: _showLogoTransition ? 1.0 : 0.0,
+                duration: const Duration(milliseconds: 140),
+                curve: Curves.easeOut,
+                child: Container(
+                  color: AppColors.primaryBackground.withValues(alpha: 0.72),
+                  child: Center(
+                    child: ScaleTransition(
+                      scale: _logoScale,
+                      child: _TabLogoBadge(
+                        key: ValueKey<int>(_transitionKey),
+                        icon: _tabIcons[_currentIndex],
+                        label: _tabLabels[_currentIndex],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _currentIndex,
@@ -79,76 +167,76 @@ class _MainShellState extends State<MainShell> {
   }
 }
 
-class _PlaceholderTabScreen extends StatelessWidget {
-  final String title;
-  final String subtitle;
+class _TabLogoBadge extends StatelessWidget {
   final IconData icon;
-  final String phaseLabel;
+  final String label;
 
-  const _PlaceholderTabScreen({
-    required this.title,
-    required this.subtitle,
+  const _TabLogoBadge({
+    super.key,
     required this.icon,
-    required this.phaseLabel,
+    required this.label,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: Text(title)),
-      body: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 380),
-            child: Container(
-              padding: const EdgeInsets.all(24),
-              decoration: BoxDecoration(
-                color: AppColors.cardBackground,
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: AppColors.cardBorder),
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: AppColors.primaryAccent.withValues(alpha: 0.14),
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    child: Icon(icon, color: AppColors.primaryAccent, size: 28),
-                  ),
-                  const SizedBox(height: 14),
-                  Text(
-                    phaseLabel,
-                    style: const TextStyle(
-                      color: AppColors.primaryAccent,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 1.1,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    title,
-                    style: Theme.of(context).textTheme.titleLarge,
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    subtitle,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      color: AppColors.secondaryText,
-                      fontSize: 13,
-                      height: 1.4,
-                    ),
-                  ),
-                ],
-              ),
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+      decoration: BoxDecoration(
+        color: AppColors.cardBackground,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: AppColors.primaryAccent.withValues(alpha: 0.55),
+          width: 1.2,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.primaryAccent.withValues(alpha: 0.18),
+            blurRadius: 20,
+            spreadRadius: 1,
+          ),
+        ],
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 34,
+            height: 34,
+            decoration: BoxDecoration(
+              color: AppColors.primaryAccent.withValues(alpha: 0.16),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Icon(
+              icon,
+              color: AppColors.primaryAccent,
+              size: 20,
             ),
           ),
-        ),
+          const SizedBox(width: 10),
+          Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'FITTRACK AI',
+                style: TextStyle(
+                  color: AppColors.primaryAccent,
+                  fontSize: 10,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 1.1,
+                ),
+              ),
+              Text(
+                label,
+                style: const TextStyle(
+                  color: AppColors.primaryText,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }

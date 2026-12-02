@@ -116,6 +116,27 @@ class UserMetricsNotifier extends Notifier<UserProfileMetricsState> {
     }
   }
 
+  void updateWeightOnly(double newWeightKg) {
+    if (newWeightKg <= 0) return;
+    final updatedInput = FitnessMetricsInput(
+      sex: state.input.sex,
+      ageYears: state.input.ageYears,
+      heightCm: state.input.heightCm,
+      weightKg: newWeightKg,
+      activityLevel: state.input.activityLevel,
+      goal: state.input.goal,
+    );
+
+    try {
+      final evaluated = FitnessCalculator.evaluate(updatedInput);
+      state = state.copyWith(
+        input: updatedInput,
+        result: evaluated,
+        lastSyncedLabel: 'Synced with Supabase',
+      );
+    } catch (_) {}
+  }
+
   Future<String?> saveCurrentToCloud() async {
     state = state.copyWith(isSyncing: true);
     try {

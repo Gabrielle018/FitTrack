@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../shared/widgets/ft_card.dart';
 import '../../nutrition/providers/nutrition_provider.dart';
+import '../../profile/providers/user_metrics_provider.dart';
 import '../providers/dashboard_demo_provider.dart';
 import '../widgets/ai_coach_banner.dart';
 import '../widgets/calorie_summary_card.dart';
@@ -96,14 +97,27 @@ class DashboardScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final data = ref.watch(dashboardDemoProvider);
+    final demoData = ref.watch(dashboardDemoProvider);
+    final metrics = ref.watch(userMetricsProvider);
     final nutrition = ref.watch(nutritionProvider);
     final nutritionNotifier = ref.read(nutritionProvider.notifier);
 
-    final hasLoggedNutrition =
-        nutrition.foodLogs.isNotEmpty || nutrition.waterLogs.isNotEmpty;
+    final isLiveSynced = nutrition.foodLogs.isNotEmpty ||
+        nutrition.waterLogs.isNotEmpty ||
+        metrics.lastSyncedLabel != null;
 
-    final liveNutritionData = data.copyWith(
+    final resolvedName =
+        metrics.displayName.isNotEmpty && metrics.displayName != 'Athlete'
+            ? metrics.displayName
+            : demoData.userName;
+
+    final liveData = demoData.copyWith(
+      userName: resolvedName,
+      currentWeightKg: metrics.input.weightKg,
+      calorieTarget: metrics.result.recommendedCalories,
+      proteinTargetG: metrics.result.macros.proteinGrams,
+      carbsTargetG: metrics.result.macros.carbsGrams,
+      fatTargetG: metrics.result.macros.fatGrams,
       caloriesConsumed: nutrition.totalCalories.round(),
       proteinConsumedG: nutrition.totalProteinG.round(),
       carbsConsumedG: nutrition.totalCarbsG.round(),
@@ -128,7 +142,7 @@ class DashboardScreen extends ConsumerWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Welcome back, ${data.userName}',
+                            'Welcome back, ${liveData.userName}',
                             style: Theme.of(context).textTheme.headlineMedium,
                           ),
                           const SizedBox(height: 4),
@@ -145,22 +159,22 @@ class DashboardScreen extends ConsumerWidget {
                         vertical: 5,
                       ),
                       decoration: BoxDecoration(
-                        color: (hasLoggedNutrition
+                        color: (isLiveSynced
                                 ? AppColors.primaryAccent
                                 : AppColors.warning)
                             .withValues(alpha: 0.14),
                         borderRadius: BorderRadius.circular(999),
                         border: Border.all(
-                          color: (hasLoggedNutrition
+                          color: (isLiveSynced
                                   ? AppColors.primaryAccent
                                   : AppColors.warning)
                               .withValues(alpha: 0.4),
                         ),
                       ),
                       child: Text(
-                        hasLoggedNutrition ? 'Live Sync' : 'Demo Data',
+                        isLiveSynced ? 'Live Sync' : 'Demo Data',
                         style: TextStyle(
-                          color: hasLoggedNutrition
+                          color: isLiveSynced
                               ? AppColors.primaryAccent
                               : AppColors.warning,
                           fontSize: 11,
@@ -195,7 +209,7 @@ class DashboardScreen extends ConsumerWidget {
                               textBaseline: TextBaseline.alphabetic,
                               children: [
                                 Text(
-                                  data.currentWeightKg.toStringAsFixed(1),
+                                  liveData.currentWeightKg.toStringAsFixed(1),
                                   style: const TextStyle(
                                     color: AppColors.primaryText,
                                     fontSize: 22,
@@ -237,7 +251,7 @@ class DashboardScreen extends ConsumerWidget {
                               textBaseline: TextBaseline.alphabetic,
                               children: [
                                 Text(
-                                  '${data.completedExercises}/${data.totalExercises}',
+                                  '${liveData.completedExercises}/${liveData.totalExercises}',
                                   style: const TextStyle(
                                     color: AppColors.primaryAccent,
                                     fontSize: 22,
@@ -265,14 +279,14 @@ class DashboardScreen extends ConsumerWidget {
                 // AI Coach Entry Point
                 AiCoachBanner(
                   onOpenCoach: () =>
-                      _showAiCoachPreviewSheet(context, liveNutritionData),
+                      _showAiCoachPreviewSheet(context, liveData),
                 ),
                 const SizedBox(height: 14),
 
-                // Calorie & Macronutrient Card (Live Nutrition State)
+                // Calorie & Macronutrient Card (Live Nutrition + Profile Targets)
                 GestureDetector(
                   onTap: onNavigateToNutrition,
-                  child: CalorieSummaryCard(data: liveNutritionData),
+                  child: CalorieSummaryCard(data: liveData),
                 ),
                 const SizedBox(height: 14),
 
@@ -298,12 +312,12 @@ class DashboardScreen extends ConsumerWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              data.todayWorkoutTitle,
+                              liveData.todayWorkoutTitle,
                               style: Theme.of(context).textTheme.titleMedium,
                             ),
                             const SizedBox(height: 3),
                             Text(
-                              data.todayWorkoutFocus,
+                              liveData.todayWorkoutFocus,
                               style: Theme.of(context).textTheme.bodyMedium,
                             ),
                           ],
@@ -322,14 +336,14 @@ class DashboardScreen extends ConsumerWidget {
                 // Interactive Water Tracker (Synced with Supabase water_logs)
                 WaterTrackerCard(
                   consumedMl: nutrition.totalWaterMl,
-                  targetMl: data.waterTargetMl,
+                  targetMl: liveData.waterTargetMl,
                   onAddCup: () => nutritionNotifier.logWater(250),
                   onRemoveCup: () => nutritionNotifier.removeLatestWaterLog(),
                 ),
                 const SizedBox(height: 14),
 
                 // Weekly Consistency Chart
-                WeeklyActivityChart(days: data.weeklyActivity),
+                WeeklyActivityChart(days: liveData.weeklyActivity),
               ],
             ),
           ),

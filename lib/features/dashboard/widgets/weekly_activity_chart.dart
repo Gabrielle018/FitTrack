@@ -36,51 +36,64 @@ class WeeklyActivityChart extends StatelessWidget {
           const SizedBox(height: 18),
           SizedBox(
             height: 110,
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: days.map((day) {
-                return Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 5),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      children: [
-                        Expanded(
-                          child: Align(
-                            alignment: Alignment.bottomCenter,
-                            child: FractionallySizedBox(
-                              heightFactor: day.completionRatio.clamp(0.12, 1.0),
-                              child: Container(
-                                width: double.infinity,
-                                decoration: BoxDecoration(
-                                  color: day.completedWorkout
-                                      ? AppColors.primaryAccent
-                                      : AppColors.secondaryBackground,
-                                  borderRadius: BorderRadius.circular(8),
-                                  border: day.completedWorkout
-                                      ? null
-                                      : Border.all(color: AppColors.cardBorder),
+            child: TweenAnimationBuilder<double>(
+              tween: Tween<double>(begin: 0.0, end: 1.0),
+              duration: const Duration(milliseconds: 650),
+              curve: Curves.easeOutCubic,
+              builder: (context, animValue, _) {
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: days.map((day) {
+                    final targetHeightFactor =
+                        (day.completionRatio.clamp(0.12, 1.0)) * animValue;
+
+                    return Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 5),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.end,
+                          children: [
+                            Expanded(
+                              child: Align(
+                                alignment: Alignment.bottomCenter,
+                                child: FractionallySizedBox(
+                                  heightFactor:
+                                      targetHeightFactor.clamp(0.06, 1.0),
+                                  child: AnimatedContainer(
+                                    duration: const Duration(milliseconds: 240),
+                                    width: double.infinity,
+                                    decoration: BoxDecoration(
+                                      color: day.completedWorkout
+                                          ? AppColors.primaryAccent
+                                          : AppColors.secondaryBackground,
+                                      borderRadius: BorderRadius.circular(8),
+                                      border: day.completedWorkout
+                                          ? null
+                                          : Border.all(
+                                              color: AppColors.cardBorder),
+                                    ),
+                                  ),
                                 ),
                               ),
                             ),
-                          ),
+                            const SizedBox(height: 8),
+                            Text(
+                              day.dayLabel,
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: day.completedWorkout
+                                    ? AppColors.primaryText
+                                    : AppColors.secondaryText,
+                              ),
+                            ),
+                          ],
                         ),
-                        const SizedBox(height: 8),
-                        Text(
-                          day.dayLabel,
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: day.completedWorkout
-                                ? AppColors.primaryText
-                                : AppColors.secondaryText,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
+                      ),
+                    );
+                  }).toList(),
                 );
-              }).toList(),
+              },
             ),
           ),
         ],

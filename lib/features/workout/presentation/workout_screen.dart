@@ -120,6 +120,42 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen>
         );
   }
 
+  Future<void> _openExercisePickerSheet({
+    required List<ExerciseItem> allExercises,
+    required ExerciseItem currentSelection,
+  }) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: AppColors.secondaryBackground,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (_) => _ExercisePickerSheet(
+        allExercises: allExercises,
+        currentSelection: currentSelection,
+        selectedExerciseId: _selectedExercise?.id,
+        initialMuscleFilter: _selectedMuscleFilter,
+        initialSearchQuery: _searchQuery,
+        muscleFilters: _muscleFilters,
+        onTapCustom: () {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) _openCustomExerciseDialog();
+          });
+        },
+        onSelectExercise: (ex, muscle, query) {
+          if (!mounted) return;
+          setState(() {
+            _selectedExercise = ex;
+            _selectedMuscleFilter = muscle;
+            _searchQuery = query;
+            _searchController.text = query;
+          });
+        },
+      ),
+    );
+  }
+
   Future<void> _openCustomExerciseDialog() async {
     final nameController = TextEditingController();
     String modalMuscle =
@@ -250,7 +286,9 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen>
       },
     );
 
-    nameController.dispose();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      nameController.dispose();
+    });
 
     if (created != null && mounted) {
       setState(() {
@@ -558,33 +596,104 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen>
 
                                   final currentSelection =
                                       filtered.contains(_selectedExercise)
-                                          ? _selectedExercise
+                                          ? _selectedExercise!
                                           : filtered.first;
 
                                   return Column(
                                     children: [
-                                      DropdownButtonFormField<ExerciseItem>(
-                                        initialValue: currentSelection,
-                                        isExpanded: true,
-                                        dropdownColor:
-                                            AppColors.secondaryBackground,
-                                        decoration: _inputDecoration(
-                                          'Exercise (${filtered.length})',
+                                      _WorkoutTactilePress(
+                                        onTap: () => _openExercisePickerSheet(
+                                          allExercises: allExercises,
+                                          currentSelection: currentSelection,
                                         ),
-                                        items: filtered
-                                            .map(
-                                              (ex) => DropdownMenuItem(
-                                                value: ex,
-                                                child: Text(
-                                                  '${ex.name} (${ex.equipment})',
-                                                  maxLines: 1,
-                                                  overflow: TextOverflow.ellipsis,
-                                                ),
+                                        child: InkWell(
+                                          borderRadius:
+                                              BorderRadius.circular(999),
+                                          onTap: () => _openExercisePickerSheet(
+                                            allExercises: allExercises,
+                                            currentSelection: currentSelection,
+                                          ),
+                                          child: Container(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 16,
+                                              vertical: 13,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color:
+                                                  AppColors.secondaryBackground,
+                                              borderRadius:
+                                                  BorderRadius.circular(999),
+                                              border: Border.all(
+                                                color: AppColors.primaryAccent,
+                                                width: 1.3,
                                               ),
-                                            )
-                                            .toList(),
-                                        onChanged: (val) => setState(
-                                          () => _selectedExercise = val,
+                                            ),
+                                            child: Row(
+                                              children: [
+                                                const Icon(
+                                                  Icons.fitness_center_rounded,
+                                                  color: AppColors.primaryAccent,
+                                                  size: 18,
+                                                ),
+                                                const SizedBox(width: 10),
+                                                Expanded(
+                                                  child: AnimatedSwitcher(
+                                                    duration: const Duration(
+                                                      milliseconds: 200,
+                                                    ),
+                                                    child: Text(
+                                                      '${currentSelection.name} (${currentSelection.equipment})',
+                                                      key: ValueKey<String>(
+                                                        '${currentSelection.name}-${currentSelection.equipment}',
+                                                      ),
+                                                      maxLines: 1,
+                                                      overflow:
+                                                          TextOverflow.ellipsis,
+                                                      style: const TextStyle(
+                                                        color:
+                                                            AppColors.primaryText,
+                                                        fontWeight:
+                                                            FontWeight.w700,
+                                                        fontSize: 13.5,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ),
+                                                const SizedBox(width: 8),
+                                                Container(
+                                                  padding:
+                                                      const EdgeInsets.symmetric(
+                                                    horizontal: 8,
+                                                    vertical: 2,
+                                                  ),
+                                                  decoration: BoxDecoration(
+                                                    color: AppColors
+                                                        .primaryAccent
+                                                        .withValues(alpha: 0.15),
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                            999),
+                                                  ),
+                                                  child: Text(
+                                                    '${filtered.length}',
+                                                    style: const TextStyle(
+                                                      color:
+                                                          AppColors.primaryAccent,
+                                                      fontSize: 11.5,
+                                                      fontWeight:
+                                                          FontWeight.w700,
+                                                    ),
+                                                  ),
+                                                ),
+                                                const SizedBox(width: 6),
+                                                const Icon(
+                                                  Icons.search_rounded,
+                                                  size: 18,
+                                                  color: AppColors.primaryAccent,
+                                                ),
+                                              ],
+                                            ),
+                                          ),
                                         ),
                                       ),
                                       const SizedBox(height: 10),
@@ -945,6 +1054,302 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen>
         borderRadius: BorderRadius.circular(12),
         borderSide: const BorderSide(color: AppColors.cardBorder),
       ),
+    );
+  }
+}
+
+class _ExercisePickerSheet extends StatefulWidget {
+  final List<ExerciseItem> allExercises;
+  final ExerciseItem currentSelection;
+  final String? selectedExerciseId;
+  final String initialMuscleFilter;
+  final String initialSearchQuery;
+  final List<String> muscleFilters;
+  final VoidCallback onTapCustom;
+  final void Function(ExerciseItem exercise, String muscle, String query)
+      onSelectExercise;
+
+  const _ExercisePickerSheet({
+    required this.allExercises,
+    required this.currentSelection,
+    required this.selectedExerciseId,
+    required this.initialMuscleFilter,
+    required this.initialSearchQuery,
+    required this.muscleFilters,
+    required this.onTapCustom,
+    required this.onSelectExercise,
+  });
+
+  @override
+  State<_ExercisePickerSheet> createState() => _ExercisePickerSheetState();
+}
+
+class _ExercisePickerSheetState extends State<_ExercisePickerSheet> {
+  late final TextEditingController _sheetSearchController;
+  late String _sheetQuery;
+  late String _sheetMuscle;
+
+  @override
+  void initState() {
+    super.initState();
+    _sheetQuery = widget.initialSearchQuery;
+    _sheetMuscle = widget.initialMuscleFilter;
+    _sheetSearchController = TextEditingController(text: _sheetQuery);
+  }
+
+  @override
+  void dispose() {
+    _sheetSearchController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final filtered = widget.allExercises.where((e) {
+      final matchesMuscle =
+          _sheetMuscle == 'all' || e.muscleGroup == _sheetMuscle;
+      final q = _sheetQuery.trim().toLowerCase();
+      final matchesSearch = q.isEmpty ||
+          e.name.toLowerCase().contains(q) ||
+          e.equipment.toLowerCase().contains(q);
+      return matchesMuscle && matchesSearch;
+    }).toList();
+
+    return DraggableScrollableSheet(
+      initialChildSize: 0.78,
+      minChildSize: 0.50,
+      maxChildSize: 0.92,
+      expand: false,
+      builder: (ctx, scrollController) {
+        return Padding(
+          padding: EdgeInsets.fromLTRB(
+            16,
+            12,
+            16,
+            MediaQuery.of(ctx).viewInsets.bottom + 16,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 38,
+                  height: 4,
+                  margin: const EdgeInsets.only(bottom: 12),
+                  decoration: BoxDecoration(
+                    color: AppColors.cardBorder,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                ),
+              ),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Select Exercise (${filtered.length})',
+                      style: const TextStyle(
+                        color: AppColors.primaryText,
+                        fontSize: 17,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  FilledButton.tonalIcon(
+                    onPressed: () {
+                      Navigator.of(ctx).pop();
+                      widget.onTapCustom();
+                    },
+                    style: FilledButton.styleFrom(
+                      backgroundColor:
+                          AppColors.primaryAccent.withValues(alpha: 0.16),
+                      foregroundColor: AppColors.primaryAccent,
+                      shape: const StadiumBorder(),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 6,
+                      ),
+                    ),
+                    icon: const Icon(Icons.add_rounded, size: 16),
+                    label: const Text(
+                      'Custom',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 12.5,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+
+              // Searchable Pill Input inside Dropdown Sheet
+              TextField(
+                controller: _sheetSearchController,
+                onChanged: (val) => setState(() => _sheetQuery = val),
+                decoration: InputDecoration(
+                  hintText: 'Search exercise or equipment...',
+                  prefixIcon: const Icon(
+                    Icons.search_rounded,
+                    color: AppColors.primaryAccent,
+                    size: 20,
+                  ),
+                  suffixIcon: _sheetQuery.isEmpty
+                      ? null
+                      : IconButton(
+                          icon: const Icon(
+                            Icons.clear_rounded,
+                            size: 18,
+                          ),
+                          onPressed: () {
+                            _sheetSearchController.clear();
+                            setState(() => _sheetQuery = '');
+                          },
+                        ),
+                  filled: true,
+                  fillColor: AppColors.cardBackground,
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 12,
+                  ),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(999),
+                    borderSide: const BorderSide(color: AppColors.cardBorder),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(999),
+                    borderSide: const BorderSide(color: AppColors.cardBorder),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(999),
+                    borderSide: const BorderSide(
+                      color: AppColors.primaryAccent,
+                      width: 1.4,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+
+              // Muscle Group Filter Pills inside Sheet
+              SizedBox(
+                height: 36,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  itemCount: widget.muscleFilters.length,
+                  separatorBuilder: (_, _) => const SizedBox(width: 8),
+                  itemBuilder: (_, i) {
+                    final filter = widget.muscleFilters[i];
+                    final selected = _sheetMuscle == filter;
+                    return ChoiceChip(
+                      label: Text(
+                        filter[0].toUpperCase() + filter.substring(1),
+                      ),
+                      selected: selected,
+                      showCheckmark: false,
+                      onSelected: (_) => setState(() => _sheetMuscle = filter),
+                      selectedColor: AppColors.primaryAccent,
+                      backgroundColor: AppColors.cardBackground,
+                      labelStyle: TextStyle(
+                        color: selected
+                            ? AppColors.onPrimaryAccent
+                            : AppColors.secondaryText,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 12,
+                      ),
+                      shape: const StadiumBorder(
+                        side: BorderSide(color: AppColors.cardBorder),
+                      ),
+                    );
+                  },
+                ),
+              ),
+              const SizedBox(height: 12),
+
+              // Pill Exercise Options
+              Expanded(
+                child: filtered.isEmpty
+                    ? const Center(
+                        child: Text(
+                          'No matching exercises found. Tap "Custom" to add your own.',
+                          style: TextStyle(
+                            color: AppColors.secondaryText,
+                            fontSize: 13,
+                          ),
+                        ),
+                      )
+                    : ListView.separated(
+                        controller: scrollController,
+                        itemCount: filtered.length,
+                        separatorBuilder: (_, _) => const SizedBox(height: 8),
+                        itemBuilder: (_, i) {
+                          final ex = filtered[i];
+                          final isSelected = ex == widget.currentSelection ||
+                              ex.id == widget.selectedExerciseId;
+
+                          return InkWell(
+                            borderRadius: BorderRadius.circular(999),
+                            onTap: () {
+                              widget.onSelectExercise(
+                                ex,
+                                _sheetMuscle,
+                                _sheetQuery,
+                              );
+                              Navigator.of(ctx).pop();
+                            },
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 180),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 12,
+                              ),
+                              decoration: BoxDecoration(
+                                color: isSelected
+                                    ? AppColors.primaryAccent
+                                        .withValues(alpha: 0.16)
+                                    : AppColors.cardBackground,
+                                borderRadius: BorderRadius.circular(999),
+                                border: Border.all(
+                                  color: isSelected
+                                      ? AppColors.primaryAccent
+                                      : AppColors.cardBorder,
+                                  width: isSelected ? 1.4 : 1.0,
+                                ),
+                              ),
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      '${ex.name} (${ex.equipment})',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        color: isSelected
+                                            ? AppColors.primaryAccent
+                                            : AppColors.primaryText,
+                                        fontWeight: isSelected
+                                            ? FontWeight.w700
+                                            : FontWeight.w600,
+                                        fontSize: 13.5,
+                                      ),
+                                    ),
+                                  ),
+                                  if (isSelected)
+                                    const Icon(
+                                      Icons.check_circle_rounded,
+                                      color: AppColors.primaryAccent,
+                                      size: 18,
+                                    ),
+                                ],
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 }

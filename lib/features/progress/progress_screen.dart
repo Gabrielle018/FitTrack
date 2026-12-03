@@ -151,7 +151,9 @@ class _ProgressScreenState extends ConsumerState<ProgressScreen>
             );
           }
         }
-      } catch (_) {}
+      } catch (e) {
+        debugPrint('weight_logs fetch failed: $e');
+      }
 
       if (loadedWeights.isEmpty && _currentWeightKg > 0) {
         final dt = profileUpdatedAt ?? DateTime.now();
@@ -318,21 +320,40 @@ class _ProgressScreenState extends ConsumerState<ProgressScreen>
               });
 
               final userId = _client.auth.currentUser?.id;
-              if (userId != null) {
-                final todayStr = _isoDate(DateTime.now());
-                try {
-                  await _client.from('weight_logs').insert({
-                    'user_id': userId,
-                    'weight_kg': val,
-                    'logged_date': todayStr,
-                  });
-                } catch (_) {}
+              if (userId == null) {
+                setSheetState(() {
+                  saving = false;
+                  sheetError = 'You must be signed in to log weight.';
+                });
+                return;
+              }
 
-                try {
-                  await _client
-                      .from('profiles')
-                      .update({'weight_kg': val}).eq('id', userId);
-                } catch (_) {}
+              final todayStr = _isoDate(DateTime.now());
+
+              try {
+                await _client.from('weight_logs').insert({
+                  'user_id': userId,
+                  'weight_kg': val,
+                  'logged_date': todayStr,
+                });
+              } catch (e) {
+                debugPrint('weight_logs insert failed: $e');
+                if (ctx.mounted) {
+                  setSheetState(() {
+                    saving = false;
+                    sheetError = 'Failed to save weight log: $e';
+                  });
+                }
+                return;
+              }
+
+              // Optional profile sync if weight_kg column exists
+              try {
+                await _client
+                    .from('profiles')
+                    .update({'weight_kg': val}).eq('id', userId);
+              } catch (e) {
+                debugPrint('Optional profiles weight_kg sync skipped: $e');
               }
 
               if (!ctx.mounted) return;
@@ -440,28 +461,10 @@ class _ProgressScreenState extends ConsumerState<ProgressScreen>
 
     if (savedWeight == null || !mounted) return;
 
-    final now = DateTime.now();
-    final newEntry = _WeightEntry(
-      date: now,
-      label: '${now.month}/${now.day}',
-      weightKg: savedWeight,
-    );
-
-    setState(() {
-      _currentWeightKg = savedWeight;
-      final updated = [..._weightHistory];
-      if (updated.isNotEmpty && updated.last.label == newEntry.label) {
-        updated[updated.length - 1] = newEntry;
-      } else {
-        updated.add(newEntry);
-      }
-      _weightHistory = updated;
-      _selectedWeightIndex = updated.length - 1;
-    });
-
     ref.read(userMetricsProvider.notifier).updateWeightOnly(savedWeight);
-    _animController.forward(from: 0);
+    await _loadProgress(silent: true);
 
+    if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text('Logged bodyweight: ${savedWeight.toStringAsFixed(1)} kg'),
@@ -469,6 +472,7 @@ class _ProgressScreenState extends ConsumerState<ProgressScreen>
       ),
     );
   }
+
   String _isoDate(DateTime d) {
     final m = d.month.toString().padLeft(2, '0');
     final day = d.day.toString().padLeft(2, '0');

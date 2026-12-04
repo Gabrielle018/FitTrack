@@ -166,6 +166,9 @@ class _ProgressScreenState extends ConsumerState<ProgressScreen>
         );
       } else if (loadedWeights.isNotEmpty) {
         _currentWeightKg = loadedWeights.last.weightKg;
+        ref
+            .read(userMetricsProvider.notifier)
+            .updateWeightOnly(_currentWeightKg);
       }
 
       // 3. Build 7-day date buckets
@@ -914,15 +917,6 @@ class _LogWeightSheetState extends State<_LogWeightSheet> {
         });
       }
       return;
-    }
-
-    // Optional profile sync if weight_kg column exists
-    try {
-      await widget.client
-          .from('profiles')
-          .update({'weight_kg': val}).eq('id', userId);
-    } catch (e) {
-      debugPrint('Optional profiles weight_kg sync skipped: $e');
     }
 
     if (!mounted) return;

@@ -71,6 +71,7 @@ class UserMetricsNotifier extends Notifier<UserProfileMetricsState> {
       final cloud = await repo.fetchCurrentUserProfile();
       if (cloud == null) return;
 
+      // Preserve saved targets if present; only evaluate if needed
       final evaluated = FitnessCalculator.evaluate(cloud.input);
       state = state.copyWith(
         displayName: cloud.displayName,
@@ -116,8 +117,11 @@ class UserMetricsNotifier extends Notifier<UserProfileMetricsState> {
     }
   }
 
+  /// Updates the displayed/current weight from Progress weight logs without
+  /// recalculating or overwriting the fixed daily targets.
   void updateWeightOnly(double newWeightKg) {
     if (newWeightKg <= 0) return;
+
     final updatedInput = FitnessMetricsInput(
       sex: state.input.sex,
       ageYears: state.input.ageYears,
@@ -127,25 +131,23 @@ class UserMetricsNotifier extends Notifier<UserProfileMetricsState> {
       goal: state.input.goal,
     );
 
-    try {
-      final evaluated = FitnessCalculator.evaluate(updatedInput);
-      state = state.copyWith(
-        input: updatedInput,
-        result: evaluated,
-        lastSyncedLabel: 'Synced with Supabase',
-      );
-    } catch (_) {}
+    state = state.copyWith(
+      input: updatedInput,
+      result: state.result, // Keep calculated targets fixed until recalculated
+    );
   }
 
   Future<String?> saveCurrentToCloud() async {
     state = state.copyWith(isSyncing: true);
     try {
+      final recalculated = FitnessCalculator.evaluate(state.input);
       await ref.read(profileRepositoryProvider).saveProfileAndGoals(
             displayName: state.displayName,
             input: state.input,
-            result: state.result,
+            result: recalculated,
           );
       state = state.copyWith(
+        result: recalculated,
         isSyncing: false,
         lastSyncedLabel: 'Saved to Supabase',
       );

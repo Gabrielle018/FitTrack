@@ -105,7 +105,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                   ),
                   const SizedBox(width: 10),
                   Text(
-                    'FitTrack AI Coach (Module 8 Preview)',
+                    'FitTrack AI Coach',
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
                 ],
@@ -126,14 +126,6 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                     height: 1.45,
                     fontSize: 13.5,
                   ),
-                ),
-              ),
-              const SizedBox(height: 12),
-              const Text(
-                'Note: Live OpenAI + Supabase Edge Function coaching will be connected in Phase 9.',
-                style: TextStyle(
-                  color: AppColors.secondaryText,
-                  fontSize: 12,
                 ),
               ),
             ],
@@ -159,6 +151,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
             ? metrics.displayName
             : demoData.userName;
 
+    // Reflects latest logged weight from Progress while keeping saved targets fixed
     final liveData = demoData.copyWith(
       userName: resolvedName,
       currentWeightKg: metrics.input.weightKg,
@@ -415,7 +408,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                       ),
                       const SizedBox(height: 14),
 
-                      // 4. Calorie & Macronutrient Card (Live Nutrition + Profile Targets)
+                      // 4. Calorie & Macronutrient Card (Live Nutrition + Fixed Targets)
                       _DashboardStaggerBlock(
                         progress: t,
                         start: 0.30,

@@ -289,12 +289,6 @@ class _ProgressScreenState extends ConsumerState<ProgressScreen>
   }
 
   Future<void> _openLogWeightSheet() async {
-    final controller = TextEditingController(
-      text: _currentWeightKg > 0 ? _currentWeightKg.toStringAsFixed(1) : '',
-    );
-    String? sheetError;
-    bool saving = false;
-
     final savedWeight = await showModalBottomSheet<double>(
       context: context,
       isScrollControlled: true,
@@ -302,162 +296,12 @@ class _ProgressScreenState extends ConsumerState<ProgressScreen>
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (ctx) {
-        return StatefulBuilder(
-          builder: (ctx, setSheetState) {
-            Future<void> submit() async {
-              final val = double.tryParse(controller.text.trim());
-              if (val == null || val < 25 || val > 350) {
-                setSheetState(() {
-                  sheetError = 'Enter a valid bodyweight in kg (25 - 350).';
-                });
-                return;
-              }
-
-              setSheetState(() {
-                saving = true;
-                sheetError = null;
-              });
-
-              final userId = _client.auth.currentUser?.id;
-              if (userId == null) {
-                setSheetState(() {
-                  saving = false;
-                  sheetError = 'You must be signed in to log weight.';
-                });
-                return;
-              }
-
-              final todayStr = _isoDate(DateTime.now());
-
-              try {
-                await _client.from('weight_logs').insert({
-                  'user_id': userId,
-                  'weight_kg': val,
-                  'logged_date': todayStr,
-                });
-              } catch (e) {
-                debugPrint('weight_logs insert failed: $e');
-                if (ctx.mounted) {
-                  setSheetState(() {
-                    saving = false;
-                    sheetError = 'Failed to save weight log: $e';
-                  });
-                }
-                return;
-              }
-
-              // Optional profile sync if weight_kg column exists
-              try {
-                await _client
-                    .from('profiles')
-                    .update({'weight_kg': val}).eq('id', userId);
-              } catch (e) {
-                debugPrint('Optional profiles weight_kg sync skipped: $e');
-              }
-
-              if (!ctx.mounted) return;
-              Navigator.of(ctx).pop(val);
-            }
-
-            return Padding(
-              padding: EdgeInsets.fromLTRB(
-                20,
-                20,
-                20,
-                MediaQuery.of(ctx).viewInsets.bottom + 24,
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      const Text(
-                        'Log Today\'s Bodyweight',
-                        style: TextStyle(
-                          color: AppColors.primaryText,
-                          fontSize: 17,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      IconButton(
-                        onPressed: () => Navigator.of(ctx).pop(),
-                        icon: const Icon(Icons.close_rounded),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 6),
-                  const Text(
-                    'Weigh yourself in the morning before eating for the most consistent trend line.',
-                    style: TextStyle(
-                      color: AppColors.secondaryText,
-                      fontSize: 12.5,
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  TextField(
-                    controller: controller,
-                    autofocus: true,
-                    keyboardType:
-                        const TextInputType.numberWithOptions(decimal: true),
-                    decoration: InputDecoration(
-                      labelText: 'Bodyweight (kg)',
-                      suffixText: 'kg',
-                      filled: true,
-                      fillColor: AppColors.cardBackground,
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(14),
-                        borderSide:
-                            const BorderSide(color: AppColors.cardBorder),
-                      ),
-                      enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(14),
-                        borderSide:
-                            const BorderSide(color: AppColors.cardBorder),
-                      ),
-                    ),
-                  ),
-                  if (sheetError != null) ...[
-                    const SizedBox(height: 8),
-                    Text(
-                      sheetError!,
-                      style: const TextStyle(
-                        color: AppColors.error,
-                        fontSize: 12.5,
-                      ),
-                    ),
-                  ],
-                  const SizedBox(height: 16),
-                  SizedBox(
-                    width: double.infinity,
-                    child: FilledButton.icon(
-                      onPressed: saving ? null : submit,
-                      style: FilledButton.styleFrom(
-                        backgroundColor: AppColors.primaryAccent,
-                        foregroundColor: AppColors.onPrimaryAccent,
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                      ),
-                      icon: const Icon(Icons.monitor_weight_outlined),
-                      label: Text(
-                        saving ? 'Saving...' : 'Save Weight Entry',
-                        style: const TextStyle(fontWeight: FontWeight.w700),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            );
-          },
-        );
-      },
+      builder: (_) => _LogWeightSheet(
+        client: _client,
+        initialWeightKg: _currentWeightKg,
+        isoDateBuilder: _isoDate,
+      ),
     );
-
-    controller.dispose();
 
     if (savedWeight == null || !mounted) return;
 
@@ -990,6 +834,190 @@ class _ProgressScreenState extends ConsumerState<ProgressScreen>
                     },
                   ),
                 ),
+    );
+  }
+}
+
+class _LogWeightSheet extends StatefulWidget {
+  final SupabaseClient client;
+  final double initialWeightKg;
+  final String Function(DateTime) isoDateBuilder;
+
+  const _LogWeightSheet({
+    required this.client,
+    required this.initialWeightKg,
+    required this.isoDateBuilder,
+  });
+
+  @override
+  State<_LogWeightSheet> createState() => _LogWeightSheetState();
+}
+
+class _LogWeightSheetState extends State<_LogWeightSheet> {
+  late final TextEditingController _controller;
+  String? _sheetError;
+  bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(
+      text: widget.initialWeightKg > 0
+          ? widget.initialWeightKg.toStringAsFixed(1)
+          : '',
+    );
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    final val = double.tryParse(_controller.text.trim());
+    if (val == null || val < 25 || val > 350) {
+      setState(() {
+        _sheetError = 'Enter a valid bodyweight in kg (25 - 350).';
+      });
+      return;
+    }
+
+    setState(() {
+      _saving = true;
+      _sheetError = null;
+    });
+
+    final userId = widget.client.auth.currentUser?.id;
+    if (userId == null) {
+      setState(() {
+        _saving = false;
+        _sheetError = 'You must be signed in to log weight.';
+      });
+      return;
+    }
+
+    final todayStr = widget.isoDateBuilder(DateTime.now());
+
+    try {
+      await widget.client.from('weight_logs').insert({
+        'user_id': userId,
+        'weight_kg': val,
+        'logged_date': todayStr,
+      });
+    } catch (e) {
+      debugPrint('weight_logs insert failed: $e');
+      if (mounted) {
+        setState(() {
+          _saving = false;
+          _sheetError = 'Failed to save weight log: $e';
+        });
+      }
+      return;
+    }
+
+    // Optional profile sync if weight_kg column exists
+    try {
+      await widget.client
+          .from('profiles')
+          .update({'weight_kg': val}).eq('id', userId);
+    } catch (e) {
+      debugPrint('Optional profiles weight_kg sync skipped: $e');
+    }
+
+    if (!mounted) return;
+    Navigator.of(context).pop(val);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        20,
+        20,
+        20,
+        MediaQuery.of(context).viewInsets.bottom + 24,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Text(
+                'Log Today\'s Bodyweight',
+                style: TextStyle(
+                  color: AppColors.primaryText,
+                  fontSize: 17,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              IconButton(
+                onPressed: _saving ? null : () => Navigator.of(context).pop(),
+                icon: const Icon(Icons.close_rounded),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          const Text(
+            'Weigh yourself in the morning before eating for the most consistent trend line.',
+            style: TextStyle(
+              color: AppColors.secondaryText,
+              fontSize: 12.5,
+            ),
+          ),
+          const SizedBox(height: 16),
+          TextField(
+            controller: _controller,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            decoration: InputDecoration(
+              labelText: 'Bodyweight (kg)',
+              suffixText: 'kg',
+              filled: true,
+              fillColor: AppColors.cardBackground,
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14),
+                borderSide: const BorderSide(color: AppColors.cardBorder),
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14),
+                borderSide: const BorderSide(color: AppColors.cardBorder),
+              ),
+            ),
+          ),
+          if (_sheetError != null) ...[
+            const SizedBox(height: 8),
+            Text(
+              _sheetError!,
+              style: const TextStyle(
+                color: AppColors.error,
+                fontSize: 12.5,
+              ),
+            ),
+          ],
+          const SizedBox(height: 16),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton.icon(
+              onPressed: _saving ? null : _submit,
+              style: FilledButton.styleFrom(
+                backgroundColor: AppColors.primaryAccent,
+                foregroundColor: AppColors.onPrimaryAccent,
+                padding: const EdgeInsets.symmetric(vertical: 14),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+              ),
+              icon: const Icon(Icons.monitor_weight_outlined),
+              label: Text(
+                _saving ? 'Saving...' : 'Save Weight Entry',
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
